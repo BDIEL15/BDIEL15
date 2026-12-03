@@ -1,6 +1,6 @@
 // Generates the profile cards in assets/ (header, inventory, project map, adventure log) from live GitHub data.
 // Usage: node scripts/build-cards.mjs   (optional env: GITHUB_TOKEN, GH_USER)
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 
 const USER = process.env.GH_USER || "BDIEL15";
 const TYPING = [
@@ -13,10 +13,21 @@ const TYPING = [
 const headers = { "User-Agent": "profile-cards", Accept: "application/vnd.github+json" };
 if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
 
+// Local runs without a token cache API answers for an hour (60 requests/hour limit). CI always fetches fresh.
+const CACHE = !process.env.GITHUB_TOKEN && !process.env.CI ? ".cache" : null;
 const gh = async (path) => {
+  const file = CACHE && `${CACHE}/${path.replace(/[^\w.-]+/g, "_")}.json`;
+  if (file) {
+    try {
+      const { at, body } = JSON.parse(await readFile(file, "utf8"));
+      if (Date.now() - at < 3600e3) return body;
+    } catch {}
+  }
   const r = await fetch(`https://api.github.com${path}`, { headers });
   if (!r.ok) throw new Error(`${path}: ${r.status}`);
-  return r.json();
+  const body = await r.json();
+  if (file) await mkdir(CACHE, { recursive: true }).then(() => writeFile(file, JSON.stringify({ at: Date.now(), body })));
+  return body;
 };
 
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -57,19 +68,19 @@ const cursorSvg = `<rect class="cur" x="${TX + 2}" y="${TY - FS + 3}" width="3" 
 const header = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(user.name || USER)}">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="0.4" y2="1">
-      <stop offset="0" stop-color="#0d0820"/><stop offset="1" stop-color="#2a0f3d"/>
+      <stop offset="0" stop-color="#0d1117"/><stop offset="1" stop-color="#0d1117"/>
     </linearGradient>
     <radialGradient id="glow" cx="0.85" cy="0.5" r="0.45">
-      <stop offset="0" stop-color="#f472b6" stop-opacity="0.18"/><stop offset="1" stop-color="#f472b6" stop-opacity="0"/>
+      <stop offset="0" stop-color="#ff5c5c" stop-opacity="0.07"/><stop offset="1" stop-color="#ff5c5c" stop-opacity="0"/>
     </radialGradient>
     <clipPath id="av"><circle cx="880" cy="130" r="74"/></clipPath>
     <style>
-      .k{font:700 13px 'Segoe UI',Ubuntu,Arial,sans-serif;letter-spacing:4px;fill:#f472b6}
-      .n{font:800 54px 'Segoe UI',Ubuntu,Arial,sans-serif;fill:#fdf4ff;letter-spacing:-.5px}
-      .p{font:600 ${FS}px Consolas,'Fira Code','Courier New',monospace;fill:#a78bfa}
-      .ty{font:500 ${FS}px Consolas,'Fira Code','Courier New',monospace;fill:#f9a8d4}
-      .cur{fill:#f472b6;animation:blink 1s step-end infinite}
-      .m{font:400 14px Consolas,'Fira Code',monospace;fill:#8b7aa8}
+      .k{font:700 13px 'Segoe UI',Ubuntu,Arial,sans-serif;letter-spacing:4px;fill:#ff5c5c}
+      .n{font:800 54px 'Segoe UI',Ubuntu,Arial,sans-serif;fill:#f0f6fc;letter-spacing:-.5px}
+      .p{font:600 ${FS}px Consolas,'Fira Code','Courier New',monospace;fill:#ff5c5c}
+      .ty{font:500 ${FS}px Consolas,'Fira Code','Courier New',monospace;fill:#e6edf3}
+      .cur{fill:#ff5c5c;animation:blink 1s step-end infinite}
+      .m{font:400 14px Consolas,'Fira Code',monospace;fill:#8b949e}
       .f{opacity:0;animation:in .7s ease-out forwards}
       .d1{animation-delay:.1s}.d2{animation-delay:.25s}.d4{animation-delay:.55s}
       @keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
@@ -78,7 +89,7 @@ const header = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H
       @keyframes spin{to{transform:rotate(360deg)}}
     </style>
   </defs>
-  <rect x="1" y="1" width="${W - 2}" height="${H - 2}" rx="18" fill="url(#bg)" stroke="#6b2a6b" stroke-opacity="0.6"/>
+  <rect x="1" y="1" width="${W - 2}" height="${H - 2}" rx="18" fill="url(#bg)" stroke="#30363d"/>
   <rect x="1" y="1" width="${W - 2}" height="${H - 2}" rx="18" fill="url(#glow)"/>
   <text x="50" y="62" class="k f d1">HELLO, WORLD · I'M</text>
   <text x="46" y="128" class="n f d2">${esc(user.name || USER)}</text>
@@ -86,7 +97,7 @@ const header = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H
   ${typingSvg}
   ${cursorSvg}
   <text x="50" y="226" class="m f d4">${user.followers} followers · ${repos.length} repositories · ★ ${stars} stars · Depok, Indonesia</text>
-  <circle cx="880" cy="130" r="84" fill="none" stroke="#f472b6" stroke-width="3" stroke-dasharray="40 14" class="ring"/>
+  <circle cx="880" cy="130" r="84" fill="none" stroke="#ff5c5c" stroke-width="3" stroke-dasharray="40 14" class="ring"/>
   <circle cx="880" cy="130" r="77" fill="#fff"/>
   <image href="${avatar}" x="806" y="56" width="148" height="148" clip-path="url(#av)" preserveAspectRatio="xMidYMid slice"/>
 </svg>
@@ -136,22 +147,24 @@ const map = `<svg xmlns="http://www.w3.org/2000/svg" width="${MW}" height="${MH}
     <radialGradient id="bg" cx="0.5" cy="0.45" r="0.75"><stop offset="0" stop-color="#161b22"/><stop offset="1" stop-color="#0d1117"/></radialGradient>
     <clipPath id="av"><circle cx="${cx}" cy="${cy}" r="40"/></clipPath>
     <style>
-      .k{font:600 12px Consolas,'Fira Code',monospace;letter-spacing:3px;fill:#3fb950}
+      .k{font:600 12px Consolas,'Fira Code',monospace;letter-spacing:3px;fill:#ff5c5c}
       .h{font:700 26px 'Segoe UI',Ubuntu,Arial,sans-serif;fill:#e6edf3}
       .s{font:400 14px 'Segoe UI',Ubuntu,Arial,sans-serif;fill:#8b949e}
       .lb{font:600 13px 'Segoe UI',Ubuntu,Arial,sans-serif;fill:#e6edf3}
       .st{font:400 11px Consolas,monospace;fill:#8b949e}
       .lg{font:400 13px Consolas,'Fira Code',monospace;fill:#c9d1d9}
-      .e{fill:none;stroke-width:1.6;stroke-opacity:.55;stroke-dasharray:600;stroke-dashoffset:600;animation:draw 2.2s ease-out .4s forwards}
-      .sp{fill:none;stroke:#30363d;stroke-width:1}
-      .nd{opacity:0;animation:pop .5s ease-out forwards}
+      .e{fill:none;stroke-width:1.8;stroke-opacity:.6;stroke-dasharray:700;stroke-dashoffset:700;animation:draw 1.8s ease-out 1.5s forwards}
+      .sp{fill:none;stroke:#30363d;stroke-width:1;stroke-dasharray:400;stroke-dashoffset:400;animation:draw 1s ease-out .2s forwards}
+      .nd{opacity:0;animation-duration:1.1s;animation-timing-function:cubic-bezier(.34,1.56,.64,1);animation-fill-mode:forwards}
+      .fl{animation:float ease-in-out infinite}
       @keyframes draw{to{stroke-dashoffset:0}}
-      @keyframes pop{to{opacity:1}}
+      @keyframes float{50%{transform:translate(0,-4px)}}
+      ${nodes.map((n, i) => `@keyframes fly${i}{from{opacity:0;transform:translate(${(cx - n.x).toFixed(1)}px,${(cy - n.y).toFixed(1)}px) scale(.2)}to{opacity:1;transform:none}}`).join("\n      ")}
       .pulse{animation:pulse 3s ease-in-out infinite;transform-origin:${cx}px ${cy}px}
       @keyframes pulse{50%{transform:scale(1.08);opacity:.4}}
     </style>
   </defs>
-  <rect width="${MW}" height="${MH}" rx="16" fill="url(#bg)"/>
+  <rect x="1" y="1" width="${MW - 2}" height="${MH - 2}" rx="18" fill="url(#bg)" stroke="#30363d"/>
   <text x="48" y="48" class="k">PROJECT MAP</text>
   <text x="48" y="82" class="h">Everything I build, and how it connects</text>
   <text x="48" y="106" class="s">Size is stars. Lines join projects that share a language or topics.</text>
@@ -164,12 +177,12 @@ const map = `<svg xmlns="http://www.w3.org/2000/svg" width="${MW}" height="${MH}
     const below = Math.sin(n.ang) > 0.3 || (!right && !left && Math.sin(n.ang) > 0);
     const tx = n.x + (right ? n.size + 8 : left ? -(n.size + 8) : 0);
     const ty = !right && !left ? (below ? n.y + n.size + 18 : n.y - n.size - 22) : n.y + 2;
-    return `<g class="nd" style="animation-delay:${(0.3 + i * 0.07).toFixed(2)}s">
+    return `<g class="nd" style="animation-name:fly${i};animation-delay:${(0.2 + i * 0.06).toFixed(2)}s"><g class="fl" style="animation-duration:${(3 + (i % 4) * 0.7).toFixed(1)}s;animation-delay:${(i * 0.3).toFixed(1)}s">
     <circle cx="${n.x.toFixed(1)}" cy="${n.y.toFixed(1)}" r="${(n.size + 6).toFixed(1)}" fill="${n.color}" opacity=".15"/>
     <circle cx="${n.x.toFixed(1)}" cy="${n.y.toFixed(1)}" r="${n.size.toFixed(1)}" fill="${n.color}"/>
     <text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="${anchor}" class="lb">${esc(trunc(n.r.name, 24))}</text>
     <text x="${tx.toFixed(1)}" y="${(ty + 15).toFixed(1)}" text-anchor="${anchor}" class="st">★ ${n.r.stargazers_count}${n.r.language ? " · " + esc(n.r.language) : ""}</text>
-  </g>`;
+  </g></g>`;
   }).join("\n  ")}
   <circle cx="${cx}" cy="${cy}" r="44" fill="#fff"/>
   <image href="${avatar}" x="${cx - 40}" y="${cy - 40}" width="80" height="80" clip-path="url(#av)" preserveAspectRatio="xMidYMid slice"/>
@@ -180,19 +193,19 @@ const map = `<svg xmlns="http://www.w3.org/2000/svg" width="${MW}" height="${MH}
 // ---------- shared card frame ----------
 const frame = (w, h, inner, extraStyle = "") => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#0d0820"/><stop offset="1" stop-color="#1e0b2e"/></linearGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#0d1117"/><stop offset="1" stop-color="#0d1117"/></linearGradient>
     <style>
-      .k{font:700 13px 'Segoe UI',Ubuntu,Arial,sans-serif;letter-spacing:4px;fill:#f472b6}
-      .nm{font:700 17px 'Segoe UI',Ubuntu,Arial,sans-serif;fill:#fdf4ff}
-      .sm{font:400 12px Consolas,'Fira Code',monospace;fill:#8b7aa8}
-      .lb{font:600 11px Consolas,'Fira Code',monospace;letter-spacing:2px;fill:#8b7aa8}
-      .big{font:800 26px 'Segoe UI',Ubuntu,Arial,sans-serif;fill:#fdf4ff}
+      .k{font:700 13px 'Segoe UI',Ubuntu,Arial,sans-serif;letter-spacing:4px;fill:#ff5c5c}
+      .nm{font:700 17px 'Segoe UI',Ubuntu,Arial,sans-serif;fill:#f0f6fc}
+      .sm{font:400 12px Consolas,'Fira Code',monospace;fill:#8b949e}
+      .lb{font:600 11px Consolas,'Fira Code',monospace;letter-spacing:2px;fill:#8b949e}
+      .big{font:800 26px 'Segoe UI',Ubuntu,Arial,sans-serif;fill:#f0f6fc}
       .f{opacity:0;animation:in .6s ease-out forwards}
       @keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
       ${extraStyle}
     </style>
   </defs>
-  <rect x="1" y="1" width="${w - 2}" height="${h - 2}" rx="18" fill="url(#bg)" stroke="#6b2a6b" stroke-opacity="0.6"/>
+  <rect x="1" y="1" width="${w - 2}" height="${h - 2}" rx="18" fill="url(#bg)" stroke="#30363d"/>
   ${inner}
 </svg>
 `;
@@ -218,12 +231,12 @@ for (const [i, [l, b]] of topLangs.entries()) {
     ? `<image href="${ic}" x="${x + 16}" y="${y + 17}" width="44" height="44"/>`
     : `<rect x="${x + 16}" y="${y + 17}" width="44" height="44" rx="10" fill="${col}"/><text x="${x + 38}" y="${y + 45}" text-anchor="middle" style="font:700 16px 'Segoe UI',Arial,sans-serif;fill:#0d0820">${esc(l.slice(0, 2))}</text>`;
   invCards.push(`<g class="f" style="animation-delay:${(0.1 + i * 0.08).toFixed(2)}s">
-    <rect x="${x}" y="${y}" width="${cardW.toFixed(1)}" height="${cardH}" rx="10" fill="#160b24" stroke="#3b1d4f"/>
+    <rect x="${x}" y="${y}" width="${cardW.toFixed(1)}" height="${cardH}" rx="10" fill="#161b22" stroke="#30363d"/>
     ${iconSvg}
     <text x="${x + 76}" y="${y + 34}" class="nm">${esc(l)}</text>
     <text x="${x + 76}" y="${y + 53}" class="sm">${pct < 1 ? pct.toFixed(1) : Math.round(pct)}% of my code</text>
-    <rect x="${x + 76}" y="${y + 61}" width="${(cardW - 96).toFixed(1)}" height="3" rx="1.5" fill="#2a1638"/>
-    <rect x="${x + 76}" y="${y + 61}" width="${Math.max(3, ((cardW - 96) * pct) / 100).toFixed(1)}" height="3" rx="1.5" fill="#f472b6"/>
+    <rect x="${x + 76}" y="${y + 61}" width="${(cardW - 96).toFixed(1)}" height="3" rx="1.5" fill="#21262d"/>
+    <rect x="${x + 76}" y="${y + 61}" width="${Math.max(3, ((cardW - 96) * pct) / 100).toFixed(1)}" height="3" rx="1.5" fill="#ff5c5c"/>
   </g>`);
 }
 const inventory = frame(IW, IH, `<text x="48" y="52" class="k">INVENTORY · TECH STACK</text>
@@ -251,7 +264,7 @@ for (let i = days.length - 1; i >= 0; i--) {
 const WEEKS = 26, CELL = 16, CG = 4, GX = 48, GY = 80;
 const lastDay = new Date(days.at(-1).date + "T00:00:00Z");
 const gridStart = new Date(lastDay); gridStart.setUTCDate(lastDay.getUTCDate() - lastDay.getUTCDay() - (WEEKS - 1) * 7);
-const LEVEL = ["#1f1230", "#7a2a80", "#a8338a", "#d9529f", "#f472b6"];
+const LEVEL = ["#161b22", "#5c1f1f", "#8f2a2a", "#c93c3c", "#ff5c5c"];
 const cells = days.filter((d) => new Date(d.date + "T00:00:00Z") >= gridStart).map((d) => {
   const dt = new Date(d.date + "T00:00:00Z"), idx = Math.round((dt - gridStart) / 864e5);
   const c = Math.floor(idx / 7), r = idx % 7;
@@ -269,6 +282,12 @@ const adventure = frame(IW, AH, `<text x="48" y="52" class="k">ADVENTURE LOG</te
 await mkdir("assets", { recursive: true });
 await writeFile("assets/header.svg", header);
 await writeFile("assets/project-map.svg", map);
+await mkdir("docs", { recursive: true });
+await writeFile("docs/map-data.json", JSON.stringify({
+  user: { login: user.login, name: user.name || user.login, avatar: user.avatar_url, url: user.html_url },
+  nodes: sorted.map((r) => ({ name: r.name, description: r.description || "", language: r.language, color: langColor(r.language), stars: r.stargazers_count, url: r.html_url, pushed: r.pushed_at })),
+  links: edges.map(([p, q]) => [sorted.indexOf(p.r), sorted.indexOf(q.r)]),
+}, null, 1));
 await writeFile("assets/inventory.svg", inventory);
 await writeFile("assets/adventure-log.svg", adventure);
 console.log(`ok: ${repos.length} repos, ${edges.length} links, ${stars} stars, langs ${topLangs.map(([l]) => l)}, xp ${xpYear}, streak ${current}/${longest}`);

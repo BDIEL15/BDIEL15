@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Project map · Abdiel Deandra</title>
+<style>
+  :root{--bg:#0d1117;--card:#161b22;--line:#30363d;--text:#f0f6fc;--muted:#8b949e;--accent:#ff5c5c}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:"Segoe UI",Ubuntu,Arial,sans-serif;overflow:hidden}
+  header{position:fixed;top:0;left:0;right:0;padding:28px 40px;pointer-events:none;z-index:2}
+  .k{font:600 12px Consolas,"Fira Code",monospace;letter-spacing:3px;color:var(--accent)}
+  h1{margin:8px 0 4px;font-size:26px}
+  .s{color:var(--muted);font-size:14px;margin:0}
+  .hint{font:12px Consolas,monospace;color:var(--muted);margin-top:10px}
+  .hint b{color:var(--text);font-weight:600}
+  a.back{pointer-events:auto;position:fixed;top:28px;right:40px;color:var(--muted);font:13px Consolas,monospace;text-decoration:none;border:1px solid var(--line);padding:6px 12px;border-radius:8px;z-index:3}
+  a.back:hover{color:var(--text);border-color:var(--accent)}
+  svg{display:block;width:100vw;height:100vh;cursor:grab;touch-action:none}
+  svg.panning{cursor:grabbing}
+  .node{cursor:pointer;transition:opacity .25s}
+  .node text{pointer-events:none}
+  .lb{font:600 13px "Segoe UI",Ubuntu,Arial,sans-serif;fill:var(--text);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+  .st{font:11px Consolas,monospace;fill:var(--muted);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+  .link{fill:none;stroke-width:1.8;stroke-opacity:.55;transition:stroke-opacity .25s}
+  .spoke{stroke:var(--line);stroke-width:1;transition:stroke-opacity .25s}
+  .dim{opacity:.18}
+  .link.dim,.spoke.dim{stroke-opacity:.06;opacity:1}
+  #tip{position:fixed;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;max-width:280px;font-size:13px;opacity:0;transform:translateY(4px);transition:opacity .15s,transform .15s;z-index:4}
+  #tip.on{opacity:1;transform:none}
+  #tip .t{font-weight:700;font-size:15px;margin-bottom:4px;word-break:break-all}
+  #tip .d{color:var(--muted);margin-bottom:8px}
+  #tip .m{font:12px Consolas,monospace;color:var(--muted)}
+  #tip .m i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:0}
+  #tip .go{margin-top:8px;font:12px Consolas,monospace;color:var(--accent)}
+  #legend{position:fixed;left:40px;bottom:28px;display:flex;flex-wrap:wrap;gap:8px;z-index:2}
+  #legend button{all:unset;cursor:pointer;font:13px Consolas,"Fira Code",monospace;color:#c9d1d9;border:1px solid var(--line);border-radius:999px;padding:5px 12px;display:flex;align-items:center;gap:8px;background:var(--bg)}
+  #legend button:hover,#legend button.on{border-color:var(--accent);color:var(--text)}
+  #legend i{width:10px;height:10px;border-radius:50%}
+  .ctl{position:fixed;right:40px;bottom:28px;display:flex;gap:8px;z-index:2}
+  .ctl button{all:unset;cursor:pointer;font:13px Consolas,monospace;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:6px 12px;background:var(--bg)}
+  .ctl button:hover{color:var(--text);border-color:var(--accent)}
+  @media (max-width:640px){header{padding:20px}h1{font-size:20px}a.back{top:20px;right:20px}#legend{left:20px;bottom:64px}.ctl{right:20px;bottom:20px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="k">PROJECT MAP</div>
+  <h1>Everything I build, and how it connects</h1>
+  <p class="s">Lines join projects that share a language or topics.</p>
+  <div class="hint"><b>Drag</b> a project · <b>drag</b> the background to pan · <b>scroll</b> to zoom · <b>click</b> to open</div>
+</header>
+<a class="back" id="back" href="https://github.com/BDIEL15">← back to GitHub</a>
+<svg id="svg" aria-label="Interactive project map"><g id="world"><g id="links"></g><g id="nodes"></g></g></svg>
+<div id="tip"></div>
+<div id="legend"></div>
+<div class="ctl"><button id="shake">Shake</button><button id="reset">Reset view</button></div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs = {}, parent) => {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (parent) parent.appendChild(e);
+  return e;
+};
+const svg = document.getElementById("svg"), world = document.getElementById("world");
+const gLinks = document.getElementById("links"), gNodes = document.getElementById("nodes");
+const tip = document.getElementById("tip");
+let view = { x: 0, y: 0, k: 1 };
+const applyView = () => world.setAttribute("transform", `translate(${view.x} ${view.y}) scale(${view.k})`);
+
+fetch("map-data.json").then((r) => r.json()).then(start);
+
+function start(data) {
+  document.getElementById("back").href = data.user.url;
+  const W = () => innerWidth, H = () => innerHeight;
+  const cx = () => W() / 2, cy = () => H() / 2 + 50;
+  const maxStars = Math.max(1, ...data.nodes.map((n) => n.stars));
+
+  // nodes: center (avatar) is index 0 in the simulation
+  const center = { id: -1, x: cx(), y: cy(), vx: 0, vy: 0, r: 44, fixed: false, isCenter: true };
+  const nodes = data.nodes.map((n, i) => ({
+    ...n, id: i, r: 11 + 10 * Math.sqrt(n.stars / maxStars),
+    x: cx(), y: cy(), vx: 0, vy: 0,
+  }));
+  const all = [center, ...nodes];
+  const links = data.links.map(([a, b]) => ({ a: nodes[a], b: nodes[b] }));
+  const neighbors = new Map(nodes.map((n) => [n, new Set()]));
+  for (const { a, b } of links) { neighbors.get(a).add(b); neighbors.get(b).add(a); }
+
+  // spokes + links
+  const spokeEls = nodes.map((n) => el("line", { class: "spoke" }, gLinks));
+  const linkEls = links.map((l) => el("path", { class: "link", stroke: l.a.color }, gLinks));
+
+  // node elements
+  for (const n of nodes) {
+    const g = el("g", { class: "node" }, gNodes);
+    el("circle", { r: n.r + 7, fill: n.color, opacity: 0.15 }, g);
+    el("circle", { r: n.r, fill: n.color }, g);
+    const t1 = el("text", { class: "lb", "text-anchor": "middle", y: n.r + 18 }, g);
+    t1.textContent = n.name.length > 26 ? n.name.slice(0, 25) + "…" : n.name;
+    const t2 = el("text", { class: "st", "text-anchor": "middle", y: n.r + 33 }, g);
+    t2.textContent = `★ ${n.stars}${n.language ? " · " + n.language : ""}`;
+    n.el = g;
+    bindDrag(n, g);
+  }
+  const cg = el("g", { class: "node" }, gNodes);
+  el("circle", { r: 70, fill: "none", stroke: "#30363d" }, cg);
+  el("circle", { r: 48, fill: "none", stroke: "#ff5c5c", "stroke-width": 2, "stroke-dasharray": "22 8" }, cg);
+  el("circle", { r: 42, fill: "#fff" }, cg);
+  el("clipPath", { id: "av" }, cg).appendChild(el("circle", { r: 39 }));
+  el("image", { href: data.user.avatar + "&s=160", x: -39, y: -39, width: 78, height: 78, "clip-path": "url(#av)", preserveAspectRatio: "xMidYMid slice" }, cg);
+  center.el = cg;
+  bindDrag(center, cg);
+
+  // legend (click to highlight a language)
+  const langs = {};
+  for (const n of nodes) if (n.language) langs[n.language] = (langs[n.language] || { color: n.color, count: 0 }), langs[n.language].count++;
+  const legend = document.getElementById("legend");
+  let langFilter = null;
+  for (const [l, { color, count }] of Object.entries(langs).sort((a, b) => b[1].count - a[1].count)) {
+    const b = document.createElement("button");
+    b.innerHTML = `<i style="background:${color}"></i>${l} · ${count}`;
+    b.onclick = () => {
+      langFilter = langFilter === l ? null : l;
+      legend.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b && langFilter));
+      highlight(langFilter ? nodes.filter((n) => n.language === l) : null);
+    };
+    legend.appendChild(b);
+  }
+
+  function highlight(set) {
+    const S = set ? new Set(set) : null;
+    nodes.forEach((n, i) => {
+      const on = !S || S.has(n);
+      n.el.classList.toggle("dim", !on);
+      spokeEls[i].classList.toggle("dim", !on);
+    });
+    links.forEach((l, i) => linkEls[i].classList.toggle("dim", !!S && !(S.has(l.a) && S.has(l.b))));
+  }
+
+  // hover tooltip
+  for (const n of nodes) {
+    n.el.addEventListener("pointerenter", () => {
+      if (dragging) return;
+      highlight([n, ...neighbors.get(n)]);
+      const when = n.pushed ? new Date(n.pushed).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
+      tip.innerHTML = `<div class="t"></div><div class="d"></div><div class="m"><i style="background:${n.color}"></i>${n.language || "No language"} · ★ ${n.stars}${when ? " · updated " + when : ""}</div><div class="go">click to open repo ↗</div>`;
+      tip.querySelector(".t").textContent = n.name;
+      const d = tip.querySelector(".d");
+      d.textContent = n.description; d.style.display = n.description ? "" : "none";
+      tip.classList.add("on");
+    });
+    n.el.addEventListener("pointermove", (e) => moveTip(e));
+    n.el.addEventListener("pointerleave", () => {
+      tip.classList.remove("on");
+      if (!dragging) highlight(langFilter ? nodes.filter((x) => x.language === langFilter) : null);
+    });
+  }
+  function moveTip(e) {
+    const x = Math.min(e.clientX + 16, innerWidth - tip.offsetWidth - 12);
+    const y = Math.min(e.clientY + 16, innerHeight - tip.offsetHeight - 12);
+    tip.style.left = x + "px"; tip.style.top = y + "px";
+  }
+
+  // dragging nodes (distinguish click vs drag)
+  let dragging = null;
+  function toWorld(e) { return { x: (e.clientX - view.x) / view.k, y: (e.clientY - view.y) / view.k }; }
+  function bindDrag(n, g) {
+    g.addEventListener("pointerdown", (e) => {
+      e.stopPropagation();
+      g.setPointerCapture(e.pointerId);
+      dragging = { n, moved: 0, sx: e.clientX, sy: e.clientY };
+      n.fixed = true;
+    });
+    g.addEventListener("pointermove", (e) => {
+      if (!dragging || dragging.n !== n) return;
+      const p = toWorld(e);
+      n.x = p.x; n.y = p.y; n.vx = n.vy = 0;
+      dragging.moved = Math.max(dragging.moved, Math.hypot(e.clientX - dragging.sx, e.clientY - dragging.sy));
+      tip.classList.remove("on");
+    });
+    g.addEventListener("pointerup", () => {
+      if (!dragging) return;
+      const click = dragging.moved < 4;
+      if (!n.isCenter && !click) { n.hx = n.x - center.x; n.hy = n.y - center.y; }
+      n.fixed = false; dragging = null;
+      if (click && n.url) window.open(n.url, "_blank", "noopener");
+    });
+  }
+
+  // panning + zoom
+  let pan = null;
+  svg.addEventListener("pointerdown", (e) => { pan = { x: e.clientX - view.x, y: e.clientY - view.y }; svg.classList.add("panning"); svg.setPointerCapture(e.pointerId); });
+  svg.addEventListener("pointermove", (e) => { if (pan && !dragging) { view.x = e.clientX - pan.x; view.y = e.clientY - pan.y; applyView(); } });
+  svg.addEventListener("pointerup", () => { pan = null; svg.classList.remove("panning"); });
+  svg.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const k = Math.min(3, Math.max(0.4, view.k * Math.exp(-e.deltaY * 0.0015)));
+    view.x = e.clientX - ((e.clientX - view.x) * k) / view.k;
+    view.y = e.clientY - ((e.clientY - view.y) * k) / view.k;
+    view.k = k; applyView();
+  }, { passive: false });
+  // physics: every project springs toward its "home" spot around the avatar.
+  // Dropping a project makes the drop point its new home; Reset puts everything back.
+  const layoutHomes = () => {
+    const rx = Math.min(W() * 0.36, 520), ry = Math.max(110, (H() - 350) / 2 - 20);
+    nodes.forEach((n, i) => {
+      const a = -Math.PI / 2 + (i / nodes.length) * Math.PI * 2, f = i % 2 ? 0.8 : 1;
+      n.hx = Math.cos(a) * rx * f; n.hy = Math.sin(a) * ry * f;
+    });
+  };
+  const centerHome = () => ({ x: cx(), y: (200 + H() - 150) / 2 });
+  layoutHomes();
+  addEventListener("resize", layoutHomes);
+  const t0 = performance.now();
+  nodes.forEach((n, i) => (n.release = t0 + 250 + i * 70));
+
+  document.getElementById("reset").onclick = () => {
+    view = { x: 0, y: 0, k: 1 }; applyView(); layoutHomes();
+    const now = performance.now(), c = centerHome();
+    center.x = c.x; center.y = c.y;
+    nodes.forEach((n, i) => { n.x = c.x; n.y = c.y; n.vx = n.vy = 0; n.release = now + 100 + i * 60; });
+  };
+  document.getElementById("shake").onclick = () => {
+    for (const n of nodes) { const a = Math.random() * Math.PI * 2; n.vx += Math.cos(a) * 28; n.vy += Math.sin(a) * 28; }
+  };
+
+  function tick(now) {
+    const c = centerHome();
+    if (!center.fixed) { center.vx = (center.vx + (c.x - center.x) * 0.04) * 0.85; center.vy = (center.vy + (c.y - center.y) * 0.04) * 0.85; center.x += center.vx; center.y += center.vy; }
+    // keep projects from overlapping
+    for (let i = 0; i < nodes.length; i++)
+      for (let j = i + 1; j < nodes.length; j++) {
+        const a = nodes[i], b = nodes[j];
+        if (now < a.release || now < b.release) continue;
+        const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01, minD = a.r + b.r + 46;
+        if (d >= minD) continue;
+        const f = (minD - d) * 0.08;
+        a.vx -= (dx / d) * f; a.vy -= (dy / d) * f; b.vx += (dx / d) * f; b.vy += (dy / d) * f;
+      }
+    for (const n of nodes) {
+      if (n.fixed) { n.vx = n.vy = 0; continue; }
+      if (now < n.release) { n.x = center.x; n.y = center.y; continue; }
+      n.vx = (n.vx + (center.x + n.hx - n.x) * 0.05) * 0.8;
+      n.vy = (n.vy + (center.y + n.hy - n.y) * 0.05) * 0.8;
+      n.x += n.vx; n.y += n.vy;
+    }
+    render(now);
+    requestAnimationFrame(tick);
+  }
+  function render(now) {
+    for (const n of all) {
+      n.el.setAttribute("transform", `translate(${n.x.toFixed(1)} ${n.y.toFixed(1)})`);
+      if (!n.isCenter) n.el.style.visibility = now < n.release ? "hidden" : "";
+    }
+    nodes.forEach((n, i) => {
+      const s = spokeEls[i];
+      s.setAttribute("x1", center.x); s.setAttribute("y1", center.y); s.setAttribute("x2", n.x); s.setAttribute("y2", n.y);
+    });
+    links.forEach((l, i) => {
+      const mx = (l.a.x + l.b.x) / 2, my = (l.a.y + l.b.y) / 2;
+      const qx = mx + (center.x - mx) * 0.35, qy = my + (center.y - my) * 0.35;
+      linkEls[i].setAttribute("d", `M${l.a.x} ${l.a.y} Q${qx} ${qy} ${l.b.x} ${l.b.y}`);
+    });
+  }
+  applyView();
+  requestAnimationFrame(tick);
+}
+</script>
+</body>
+</html>

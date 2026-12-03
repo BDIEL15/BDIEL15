@@ -1,0 +1,149 @@
+{
+ "user": {
+  "login": "BDIEL15",
+  "name": "Abdiel Deandra",
+  "avatar": "https://avatars.githubusercontent.com/u/123156934?v=4",
+  "url": "https://github.com/BDIEL15"
+ },
+ "nodes": [
+  {
+   "name": "Belajar-WebDev",
+   "description": "",
+   "language": null,
+   "color": "#484f58",
+   "stars": 0,
+   "url": "https://github.com/BDIEL15/Belajar-WebDev",
+   "pushed": "2026-07-19T14:02:28Z"
+  },
+  {
+   "name": "Modul-Stack-Queue",
+   "description": "",
+   "language": null,
+   "color": "#484f58",
+   "stars": 0,
+   "url": "https://github.com/BDIEL15/Modul-Stack-Queue",
+   "pushed": "2026-05-17T04:09:38Z"
+  },
+  {
+   "name": "Test-porto",
+   "description": "seharusnya ini yang bisa ",
+   "language": null,
+   "color": "#484f58",
+   "stars": 0,
+   "url": "https://github.com/BDIEL15/Test-porto",
+   "pushed": "2023-12-13T16:03:02Z"
+  },
+  {
+   "name": "Case-Study---Git-Github",
+   "description": "",
+   "language": "C",
+   "color": "#39c5bb",
+   "stars": 0,
+   "url": "https://github.com/BDIEL15/Case-Study---Git-Github",
+   "pushed": "2026-04-30T05:28:10Z"
+  },
+  {
+   "name": "Kelompok_3_Erebus_Final_Project",
+   "description": "",
+   "language": "C",
+   "color": "#39c5bb",
+   "stars": 0,
+   "url": "https://github.com/BDIEL15/Kelompok_3_Erebus_Final_Project",
+   "pushed": "2026-05-22T07:04:12Z"
+  },
+  {
+   "name": "PROGDAS-TP-GIT",
+   "description": "",
+   "language": "C",
+   "color": "#39c5bb",
+   "stars": 0,
+   "url": "https://github.com/BDIEL15/PROGDAS-TP-GIT",
+   "pushed": "2026-04-29T09:34:10Z"
+  },
+  {
+   "name": "Modul-Linked-List-Stack-Queue-",
+   "description": "",
+   "language": "C++",
+   "color": "#f34b7d",
+   "stars": 0,
+   "url": "https://github.com/BDIEL15/Modul-Linked-List-Stack-Queue-",
+   "pushed": "2026-05-17T04:19:46Z"
+  },
+  {
+   "name": "Abdiel-s-Portofolio",
+   "description": "This is my updated Portofolio went i was in highschool in SMAN 1 Padangpanjang",
+   "language": "HTML",
+   "color": "#e34c26",
+   "stars": 0,
+   "url": "https://github.com/BDIEL15/Abdiel-s-Portofolio",
+   "pushed": "2023-12-15T03:21:40Z"
+  },
+  {
+   "name": "test",
+   "description": "ini yang berisi seharusnya",
+   "language": "HTML",
+   "color": "#e34c26",
+   "stars": 0,
+   "url": "https://github.com/BDIEL15/test",
+   "pushed": "2023-12-13T16:04:35Z"
+  },
+  {
+   "name": "FinalProjectOOP_Kelompok6",
+   "description": "Object Oriented Programming Course Final Project",
+   "language": "JavaScript",
+   "color": "#f1e05a",
+   "stars": 0,
+   "url": "https://github.com/BDIEL15/FinalProjectOOP_Kelompok6",
+   "pushed": "2026-11-29T16:19:44Z"
+  },
+  {
+   "name": "Bedil_WebPortofolio",
+   "description": "a website of my portofolio - anything about myself ",
+   "language": "TypeScript",
+   "color": "#3178c6",
+   "stars": 0,
+   "url": "https://github.com/BDIEL15/Bedil_WebPortofolio",
+   "pushed": "2026-11-05T05:16:02Z"
+  },
+  {
+   "name": "MiniTwitter",
+   "description": "",
+   "language": "TypeScript",
+   "color": "#3178c6",
+   "stars": 0,
+   "url": "https://github.com/BDIEL15/MiniTwitter",
+   "pushed": "2026-02-01T19:08:56Z"
+  },
+  {
+   "name": "FinalProjectPSD_Kelompok6",
+   "description": "FPGA based project ",
+   "language": "VHDL",
+   "color": "#adb2cb",
+   "stars": 0,
+   "url": "https://github.com/BDIEL15/FinalProjectPSD_Kelompok6",
+   "pushed": "2026-11-27T16:57:40Z"
+  }
+ ],
+ "links": [
+  [
+   3,
+   4
+  ],
+  [
+   3,
+   5
+  ],
+  [
+   4,
+   5
+  ],
+  [
+   7,
+   8
+  ],
+  [
+   10,
+   11
+  ]
+ ]
+}
