@@ -138,7 +138,7 @@
   <circle cx="54" cy="644" r="6" fill="#39c5bb"/><text x="66" y="649" class="lg">C · 3</text>
   <circle cx="125" cy="644" r="6" fill="#3178c6"/><text x="137" y="649" class="lg">TypeScript · 2</text>
   <circle cx="269.79999999999995" cy="644" r="6" fill="#e34c26"/><text x="281.79999999999995" y="649" class="lg">HTML · 2</text>
-  <circle cx="365.4" cy="644" r="6" fill="#f1e05a"/><text x="377.4" y="649" class="lg">JavaScript · 1</text>
-  <circle cx="510.19999999999993" cy="644" r="6" fill="#adb2cb"/><text x="522.1999999999999" y="649" class="lg">VHDL · 1</text>
+  <circle cx="365.4" cy="644" r="6" fill="#adb2cb"/><text x="377.4" y="649" class="lg">VHDL · 1</text>
+  <circle cx="461" cy="644" r="6" fill="#f1e05a"/><text x="473" y="649" class="lg">JavaScript · 1</text>
   <circle cx="605.8" cy="644" r="6" fill="#f34b7d"/><text x="617.8" y="649" class="lg">C++ · 1</text>
 </svg>
