@@ -195,6 +195,7 @@
   <rect x="548" y="140" width="16" height="16" rx="3" fill="#161b22"/>
   <rect x="548" y="160" width="16" height="16" rx="3" fill="#161b22"/>
   <rect x="548" y="180" width="16" height="16" rx="3" fill="#161b22"/>
+  <rect x="548" y="200" width="16" height="16" rx="3" fill="#161b22"/>
   <text x="618" y="88" class="lb">DAYS QUESTING</text><text x="618" y="118" class="big">0 days</text>
   <text x="618" y="142" class="lb">LONGEST QUEST</text><text x="618" y="172" class="big">2 days</text>
   <text x="618" y="196" class="lb">XP THIS YEAR</text><text x="618" y="226" class="big">64</text>
